@@ -1,0 +1,1288 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>AE技能积分赛 — 积分统计与排行</title>
+<style>
+  :root {
+    --sap-blue: #0070F2;
+    --sap-blue-dark: #002A86;
+    --sap-blue-light: #D1EFFF;
+    --sap-teal: #049F9A;
+    --sap-green: #36A41D;
+    --sap-red: #D20A0A;
+    --sap-mango: #E76500;
+    --sap-grey-1: #F5F6F7;
+    --sap-grey-2: #EAECEE;
+    --sap-grey-4: #A9B4BE;
+    --sap-grey-6: #5B738B;
+    --sap-grey-7: #475E75;
+    --sap-grey-10: #1A2733;
+    --radius: 10px;
+    --shadow: 0 2px 12px rgba(0,0,0,0.08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: '72', 'HarmonyOS Sans', 'PingFang SC', system-ui, sans-serif; background: var(--sap-grey-1); color: var(--sap-grey-10); min-height: 100vh; }
+
+  /* Header */
+  .app-header {
+    background: linear-gradient(135deg, var(--sap-blue-dark) 0%, var(--sap-blue) 100%);
+    color: #fff;
+    padding: 0 32px;
+    display: flex;
+    align-items: center;
+    gap: 24px;
+    height: 60px;
+    position: sticky;
+    top: 0;
+    z-index: 100;
+    box-shadow: 0 2px 8px rgba(0,42,134,0.3);
+  }
+  .header-logo { font-size: 20px; font-weight: 700; letter-spacing: 0.5px; white-space: nowrap; }
+  .header-logo span { opacity: 0.7; font-weight: 400; font-size: 14px; margin-left: 8px; }
+  .header-nav { display: flex; gap: 4px; flex: 1; justify-content: center; }
+  .nav-btn {
+    background: transparent;
+    border: none;
+    color: rgba(255,255,255,0.75);
+    padding: 8px 16px;
+    border-radius: 6px;
+    cursor: pointer;
+    font-size: 14px;
+    font-weight: 500;
+    transition: all 0.15s;
+  }
+  .nav-btn:hover { background: rgba(255,255,255,0.15); color: #fff; }
+  .nav-btn.active { background: rgba(255,255,255,0.2); color: #fff; }
+  .month-nav {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    background: rgba(255,255,255,0.12);
+    border-radius: 8px;
+    padding: 4px 12px;
+  }
+  .month-nav button {
+    background: none;
+    border: none;
+    color: #fff;
+    cursor: pointer;
+    font-size: 16px;
+    line-height: 1;
+    padding: 2px 4px;
+    opacity: 0.8;
+    transition: opacity 0.1s;
+  }
+  .month-nav button:hover { opacity: 1; }
+  .month-label { color: #fff; font-size: 14px; font-weight: 600; min-width: 80px; text-align: center; }
+
+  /* Main Layout */
+  .main { max-width: 1280px; margin: 0 auto; padding: 28px 24px; }
+  .page { display: none; }
+  .page.active { display: block; }
+
+  /* Cards */
+  .card {
+    background: #fff;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 24px;
+    margin-bottom: 20px;
+  }
+  .card-title {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--sap-grey-10);
+    margin-bottom: 16px;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+  }
+  .card-title .icon { font-size: 18px; }
+
+  /* Stats Row */
+  .stats-row { display: grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap: 16px; margin-bottom: 24px; }
+  .stat-card {
+    background: #fff;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 20px;
+    text-align: center;
+    border-top: 3px solid var(--sap-blue);
+  }
+  .stat-card.green { border-top-color: var(--sap-green); }
+  .stat-card.teal { border-top-color: var(--sap-teal); }
+  .stat-card.mango { border-top-color: var(--sap-mango); }
+  .stat-number { font-size: 32px; font-weight: 700; color: var(--sap-blue); }
+  .stat-card.green .stat-number { color: var(--sap-green); }
+  .stat-card.teal .stat-number { color: var(--sap-teal); }
+  .stat-card.mango .stat-number { color: var(--sap-mango); }
+  .stat-label { font-size: 12px; color: var(--sap-grey-6); margin-top: 4px; }
+
+  /* Rankings */
+  .rankings-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 900px) { .rankings-grid { grid-template-columns: 1fr; } }
+
+  .rank-table { width: 100%; border-collapse: collapse; }
+  .rank-table th {
+    background: var(--sap-grey-1);
+    color: var(--sap-grey-6);
+    font-size: 12px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    padding: 10px 12px;
+    text-align: left;
+    border-bottom: 1px solid var(--sap-grey-2);
+  }
+  .rank-table td { padding: 11px 12px; border-bottom: 1px solid var(--sap-grey-2); font-size: 14px; }
+  .rank-table tr:last-child td { border-bottom: none; }
+  .rank-table tr:hover td { background: var(--sap-blue-light); }
+  .rank-medal { font-size: 18px; }
+  .rank-num { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 24px; background: var(--sap-grey-2); border-radius: 50%; font-size: 12px; font-weight: 700; color: var(--sap-grey-6); }
+  .rank-num.top1 { background: #FFD700; color: #7A5000; }
+  .rank-num.top2 { background: #C0C0C0; color: #555; }
+  .rank-num.top3 { background: #CD7F32; color: #fff; }
+  .points-badge {
+    display: inline-flex;
+    align-items: center;
+    justify-content: flex-end;
+    font-weight: 700;
+    font-size: 15px;
+    color: var(--sap-blue);
+    min-width: 48px;
+  }
+  .points-badge.negative { color: var(--sap-red); }
+  .team-chip {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 10px;
+    font-size: 11px;
+    font-weight: 600;
+    background: var(--sap-blue-light);
+    color: var(--sap-blue-dark);
+  }
+
+  /* Points Entry */
+  .entry-section { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  @media (max-width: 900px) { .entry-section { grid-template-columns: 1fr; } }
+  .form-group { margin-bottom: 16px; }
+  .form-group label { display: block; font-size: 13px; font-weight: 600; color: var(--sap-grey-7); margin-bottom: 6px; }
+  .form-control {
+    width: 100%;
+    padding: 9px 12px;
+    border: 1.5px solid var(--sap-grey-2);
+    border-radius: 7px;
+    font-size: 14px;
+    color: var(--sap-grey-10);
+    background: #fff;
+    transition: border-color 0.15s;
+    outline: none;
+    appearance: none;
+  }
+  .form-control:focus { border-color: var(--sap-blue); box-shadow: 0 0 0 3px rgba(0,112,242,0.1); }
+  .btn {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 10px 20px;
+    border-radius: 7px;
+    border: none;
+    font-size: 14px;
+    font-weight: 600;
+    cursor: pointer;
+    transition: all 0.15s;
+  }
+  .btn-primary { background: var(--sap-blue); color: #fff; }
+  .btn-primary:hover { background: #0057D3; }
+  .btn-success { background: var(--sap-green); color: #fff; }
+  .btn-success:hover { background: #2B8A17; }
+  .btn-danger { background: var(--sap-red); color: #fff; }
+  .btn-danger:hover { background: #A00000; }
+  .btn-ghost { background: var(--sap-grey-2); color: var(--sap-grey-7); }
+  .btn-ghost:hover { background: #D0D8DE; }
+  .btn-sm { padding: 6px 12px; font-size: 12px; }
+
+  /* Points type buttons */
+  .point-type-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(200px, 1fr)); gap: 10px; }
+  .point-type-btn {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 12px 16px;
+    border: 2px solid var(--sap-grey-2);
+    border-radius: 8px;
+    cursor: pointer;
+    background: #fff;
+    transition: all 0.15s;
+    text-align: left;
+  }
+  .point-type-btn:hover { border-color: var(--sap-blue); background: var(--sap-blue-light); }
+  .point-type-btn .pt-name { font-size: 13px; font-weight: 600; color: var(--sap-grey-10); }
+  .point-type-btn .pt-desc { font-size: 11px; color: var(--sap-grey-6); margin-top: 2px; }
+  .pt-points { font-size: 16px; font-weight: 800; }
+  .pt-points.pos { color: var(--sap-green); }
+  .pt-points.neg { color: var(--sap-red); }
+  .pt-points.zero { color: var(--sap-grey-4); }
+
+  /* Records list */
+  .records-list { max-height: 400px; overflow-y: auto; }
+  .record-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px 0;
+    border-bottom: 1px solid var(--sap-grey-2);
+    font-size: 13px;
+  }
+  .record-item:last-child { border-bottom: none; }
+  .record-points { font-weight: 700; min-width: 40px; text-align: right; }
+  .record-name { font-weight: 600; color: var(--sap-grey-10); min-width: 100px; }
+  .record-type { color: var(--sap-grey-6); flex: 1; }
+  .record-date { color: var(--sap-grey-4); font-size: 12px; white-space: nowrap; }
+  .record-del { background: none; border: none; color: var(--sap-grey-4); cursor: pointer; font-size: 14px; padding: 2px 6px; border-radius: 4px; }
+  .record-del:hover { background: #FFD5EA; color: var(--sap-red); }
+  .cat-chip { display: inline-block; padding: 2px 7px; border-radius: 4px; font-size: 11px; font-weight: 700; white-space: nowrap; }
+
+  /* Members */
+  .members-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(260px, 1fr)); gap: 16px; }
+  .member-card {
+    background: #fff;
+    border-radius: var(--radius);
+    box-shadow: var(--shadow);
+    padding: 18px;
+    display: flex;
+    align-items: center;
+    gap: 14px;
+  }
+  .member-avatar {
+    width: 44px;
+    height: 44px;
+    border-radius: 50%;
+    background: var(--sap-blue);
+    color: #fff;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 17px;
+    font-weight: 700;
+    flex-shrink: 0;
+  }
+  .member-info { flex: 1; }
+  .member-name { font-size: 15px; font-weight: 600; }
+  .member-team { font-size: 12px; color: var(--sap-grey-6); margin-top: 3px; }
+  .member-actions { display: flex; gap: 6px; }
+
+  /* Rules */
+  .rules-table { width: 100%; border-collapse: collapse; font-size: 14px; }
+  .rules-table th { background: var(--sap-grey-1); padding: 10px 16px; text-align: left; font-size: 13px; color: var(--sap-grey-7); border-bottom: 2px solid var(--sap-grey-2); }
+  .rules-table td { padding: 11px 16px; border-bottom: 1px solid var(--sap-grey-2); }
+  .rules-table tr:last-child td { border-bottom: none; }
+  .rules-table .cat-row td { background: var(--sap-grey-1); font-weight: 700; color: var(--sap-blue-dark); }
+
+  /* Toast */
+  .toast {
+    position: fixed;
+    bottom: 32px;
+    right: 32px;
+    background: var(--sap-grey-10);
+    color: #fff;
+    padding: 12px 20px;
+    border-radius: 8px;
+    font-size: 14px;
+    z-index: 9999;
+    box-shadow: 0 4px 20px rgba(0,0,0,0.2);
+    display: none;
+    animation: slideUp 0.2s ease;
+  }
+  .toast.show { display: block; }
+  .toast.success { background: var(--sap-green); }
+  .toast.error { background: var(--sap-red); }
+  @keyframes slideUp { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+
+  /* Modal */
+  .modal-overlay {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.4);
+    display: none; align-items: center; justify-content: center; z-index: 1000;
+  }
+  .modal-overlay.show { display: flex; }
+  .modal {
+    background: #fff; border-radius: var(--radius); box-shadow: 0 8px 40px rgba(0,0,0,0.2);
+    padding: 28px; width: 100%; max-width: 480px; animation: fadeIn 0.15s ease;
+  }
+  .modal-title { font-size: 18px; font-weight: 700; margin-bottom: 20px; }
+  .modal-footer { display: flex; gap: 10px; justify-content: flex-end; margin-top: 24px; }
+  @keyframes fadeIn { from { opacity: 0; transform: scale(0.95); } to { opacity: 1; transform: scale(1); } }
+
+  /* Team tabs */
+  .team-tabs { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 16px; }
+  .team-tab {
+    padding: 6px 14px; border-radius: 6px; border: 1.5px solid var(--sap-grey-2);
+    cursor: pointer; font-size: 13px; font-weight: 600; background: #fff;
+    color: var(--sap-grey-7); transition: all 0.15s;
+  }
+  .team-tab:hover { border-color: var(--sap-blue); color: var(--sap-blue); }
+  .team-tab.active { background: var(--sap-blue); border-color: var(--sap-blue); color: #fff; }
+
+  .divider { border: none; border-top: 1px solid var(--sap-grey-2); margin: 20px 0; }
+  .text-muted { color: var(--sap-grey-6); font-size: 13px; }
+  .flex { display: flex; }
+  .gap-2 { gap: 8px; }
+  .items-center { align-items: center; }
+  .justify-between { justify-content: space-between; }
+  .mb-3 { margin-bottom: 12px; }
+  .mt-2 { margin-top: 8px; }
+  .w-full { width: 100%; }
+
+  /* Filter bar */
+  .rank-filter-bar { display: flex; align-items: center; gap: 6px; margin-bottom: 20px; flex-wrap: wrap; }
+  .rank-filter-btn {
+    padding: 6px 16px; border-radius: 20px; border: 1.5px solid var(--sap-grey-2);
+    cursor: pointer; font-size: 13px; font-weight: 600; background: #fff;
+    color: var(--sap-grey-7); transition: all 0.15s; user-select: none;
+  }
+  .rank-filter-btn:hover { border-color: var(--sap-blue); color: var(--sap-blue); }
+  .rank-filter-btn.active { background: var(--sap-blue); border-color: var(--sap-blue); color: #fff; }
+  .filter-range-tag {
+    display: inline-flex; align-items: center; gap: 4px;
+    padding: 4px 10px; border-radius: 6px; font-size: 12px; font-weight: 500;
+    background: var(--sap-blue-light); color: var(--sap-blue-dark); margin-left: 4px;
+  }
+
+  /* Team ranking color bands */
+  .team-rank-bar { height: 6px; border-radius: 3px; background: var(--sap-grey-2); margin-top: 6px; overflow: hidden; }
+  .team-rank-fill { height: 100%; border-radius: 3px; background: var(--sap-blue); transition: width 0.5s ease; }
+
+  /* Scrollbar */
+  ::-webkit-scrollbar { width: 6px; height: 6px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: var(--sap-grey-2); border-radius: 3px; }
+  ::-webkit-scrollbar-thumb:hover { background: var(--sap-grey-4); }
+</style>
+</head>
+<body>
+
+<!-- Header -->
+<header class="app-header">
+  <div class="header-logo">
+    AE技能积分赛
+    <span>Corp · 技能提升计划</span>
+  </div>
+  <nav class="header-nav">
+    <button class="nav-btn active" onclick="showPage('rankings')">排行榜</button>
+    <button class="nav-btn" onclick="showPage('entry')">积分录入</button>
+    <button class="nav-btn" onclick="showPage('members')">成员管理</button>
+    <button class="nav-btn" onclick="showPage('rules')">积分规则</button>
+  </nav>
+  <div class="month-nav">
+    <button onclick="changeMonth(-1)">&#8249;</button>
+    <span class="month-label" id="monthLabel"></span>
+    <button onclick="changeMonth(1)">&#8250;</button>
+  </div>
+</header>
+
+<!-- Main -->
+<main class="main">
+
+  <!-- ===== Rankings Page ===== -->
+  <div id="page-rankings" class="page active">
+
+    <!-- Filter bar -->
+    <div class="rank-filter-bar">
+      <span style="font-size:13px;font-weight:600;color:var(--sap-grey-7);margin-right:4px">统计范围：</span>
+      <div class="rank-filter-btn active" id="fb-single" onclick="setRankFilter('single')">单月</div>
+      <div class="rank-filter-btn" id="fb-3m" onclick="setRankFilter('3m')">近3月</div>
+      <div class="rank-filter-btn" id="fb-6m" onclick="setRankFilter('6m')">近6月</div>
+      <div class="rank-filter-btn" id="fb-all" onclick="setRankFilter('all')">全部累计</div>
+      <span id="filterRangeTag" class="filter-range-tag" style="display:none"></span>
+    </div>
+
+    <div class="stats-row" id="statsRow"></div>
+
+    <div class="card">
+      <div class="flex items-center justify-between mb-3">
+        <div class="card-title" style="margin-bottom:0"><span class="icon">🏆</span>Corp 总排行</div>
+        <span class="text-muted" id="corpRankSubtitle"></span>
+      </div>
+      <table class="rank-table" id="corpRankTable">
+        <thead><tr><th style="width:48px">名次</th><th>姓名</th><th>团队</th><th style="text-align:right">积分</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="icon">🏅</span>团队组别排名</div>
+      <div id="teamRankingCards"></div>
+    </div>
+
+    <div class="card">
+      <div class="card-title"><span class="icon">👥</span>团队内排行</div>
+      <div class="team-tabs" id="teamTabs"></div>
+      <table class="rank-table" id="teamRankTable">
+        <thead><tr><th style="width:48px">名次</th><th>姓名</th><th style="text-align:right">积分</th><th style="text-align:right" id="teamRankRecordHeader">录入条数</th></tr></thead>
+        <tbody></tbody>
+      </table>
+    </div>
+  </div>
+
+  <!-- ===== Entry Page ===== -->
+  <div id="page-entry" class="page">
+    <div class="entry-section">
+      <div>
+        <div class="card">
+          <div class="card-title"><span class="icon">📝</span>录入积分</div>
+          <div class="form-group">
+            <label>选择 AE</label>
+            <select class="form-control" id="entryAE"></select>
+          </div>
+          <div class="form-group">
+            <label>积分类型</label>
+            <div class="point-type-grid" id="pointTypeGrid"></div>
+          </div>
+          <div class="form-group" id="weekGroup">
+            <label>第几周早鸟会 <span class="text-muted">(可选)</span></label>
+            <select class="form-control" id="entryWeek">
+              <option value="">不指定</option>
+              <option value="1">第1周</option>
+              <option value="2">第2周</option>
+              <option value="3">第3周</option>
+              <option value="4">第4周</option>
+              <option value="5">第5周</option>
+            </select>
+          </div>
+          <div class="form-group">
+            <label>备注 <span class="text-muted">(可选)</span></label>
+            <input type="text" class="form-control" id="entryNote" placeholder="如：回答了关于RISE的问题">
+          </div>
+          <button class="btn btn-primary w-full" onclick="submitEntry()" id="submitBtn" disabled>
+            + 记录积分
+          </button>
+        </div>
+      </div>
+
+      <div>
+        <div class="card">
+          <div class="flex items-center justify-between mb-3">
+            <div class="card-title" style="margin-bottom:0"><span class="icon">📋</span>本月记录</div>
+            <span class="text-muted" id="recordsCountLabel"></span>
+          </div>
+          <div class="records-list" id="recordsList"></div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- ===== Members Page ===== -->
+  <div id="page-members" class="page">
+    <div class="card">
+      <div class="flex items-center justify-between mb-3">
+        <div class="card-title" style="margin-bottom:0"><span class="icon">👤</span>成员管理</div>
+        <button class="btn btn-primary btn-sm" onclick="openAddMember()">+ 添加成员</button>
+      </div>
+      <div class="members-grid" id="membersGrid"></div>
+    </div>
+
+    <div class="card">
+      <div class="flex items-center justify-between mb-3">
+        <div class="card-title" style="margin-bottom:0"><span class="icon">🏢</span>团队管理</div>
+        <button class="btn btn-ghost btn-sm" onclick="openAddTeam()">+ 添加团队</button>
+      </div>
+      <div id="teamsGrid" style="display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:12px;"></div>
+    </div>
+  </div>
+
+  <!-- ===== Rules Page ===== -->
+  <div id="page-rules" class="page">
+    <div class="card">
+      <div class="flex items-center justify-between mb-3">
+        <div class="card-title" style="margin-bottom:0"><span class="icon">📌</span>积分规则</div>
+        <button class="btn btn-primary btn-sm" onclick="openAddRule()">+ 新增规则</button>
+      </div>
+      <div id="rulesContent"></div>
+      <hr class="divider">
+      <div style="background:var(--sap-blue-light);border-radius:8px;padding:16px;font-size:13px;color:var(--sap-blue-dark)">
+        <strong>排名说明：</strong>团队内排名 + Corp团队大排名（7个团队组别参与），QBR 时颁奖并公示。规则修改后自动同步到积分录入。
+      </div>
+    </div>
+  </div>
+
+</main>
+
+<!-- Add/Edit Rule Modal -->
+<div class="modal-overlay" id="ruleModal">
+  <div class="modal">
+    <div class="modal-title" id="ruleModalTitle">新增积分规则</div>
+    <div class="form-group">
+      <label>类别（分组）</label>
+      <input type="text" class="form-control" id="ruleInputCat" placeholder="如：早鸟会、复述会、SD评奖">
+    </div>
+    <div class="form-group">
+      <label>规则名称</label>
+      <input type="text" class="form-control" id="ruleInputLabel" placeholder="如：完全正确">
+    </div>
+    <div class="form-group">
+      <label>说明（副标题）</label>
+      <input type="text" class="form-control" id="ruleInputDesc" placeholder="如：回答问题完全正确">
+    </div>
+    <div class="form-group">
+      <label>积分值</label>
+      <input type="number" class="form-control" id="ruleInputPoints" placeholder="如：3（负数用 -1）" step="1">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('ruleModal')">取消</button>
+      <button class="btn btn-primary" id="ruleModalSaveBtn">保存</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Member Modal -->
+<div class="modal-overlay" id="addMemberModal">
+  <div class="modal">
+    <div class="modal-title">添加成员</div>
+    <div class="form-group">
+      <label>姓名</label>
+      <input type="text" class="form-control" id="newMemberName" placeholder="e.g. Alex Yin">
+    </div>
+    <div class="form-group">
+      <label>所属团队</label>
+      <select class="form-control" id="newMemberTeam"></select>
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('addMemberModal')">取消</button>
+      <button class="btn btn-primary" onclick="addMember()">添加</button>
+    </div>
+  </div>
+</div>
+
+<!-- Add Team Modal -->
+<div class="modal-overlay" id="addTeamModal">
+  <div class="modal">
+    <div class="modal-title">添加团队</div>
+    <div class="form-group">
+      <label>团队名称</label>
+      <input type="text" class="form-control" id="newTeamName" placeholder="e.g. N区团队">
+    </div>
+    <div class="form-group">
+      <label>区域代码</label>
+      <input type="text" class="form-control" id="newTeamRegion" placeholder="e.g. N / E / S">
+    </div>
+    <div class="modal-footer">
+      <button class="btn btn-ghost" onclick="closeModal('addTeamModal')">取消</button>
+      <button class="btn btn-primary" onclick="addTeam()">添加</button>
+    </div>
+  </div>
+</div>
+
+<!-- Toast -->
+<div class="toast" id="toast"></div>
+
+<script>
+// ==================== DATA MODEL ====================
+const DEFAULT_POINT_TYPES = [
+  { id: 'answer_wrong',    label: '答案错误',       desc: '点名不在线',         points: -1, cat: '早鸟会' },
+  { id: 'answer_basic',    label: '基本正确',        desc: '回答问题',           points: 1,  cat: '早鸟会' },
+  { id: 'answer_correct',  label: '完全正确',        desc: '回答问题',           points: 3,  cat: '早鸟会' },
+  { id: 'share_content',   label: '分享内容',        desc: '早鸟上分享内容',     points: 10, cat: '早鸟会' },
+  { id: 'ask_question',    label: '主动提问',        desc: '早鸟主动提出问题',   points: 1,  cat: '早鸟会' },
+  { id: 'retell_miss',     label: '未完成复述',      desc: '本月没有复述',       points: -2, cat: '复述会' },
+  { id: 'retell_done',     label: '完成复述',        desc: '每月基本完成一篇',   points: 1,  cat: '复述会' },
+  { id: 'retell_poor',     label: '质量堪忧',        desc: '顾问评分',           points: 0,  cat: '复述会' },
+  { id: 'retell_ok',       label: '基本合格',        desc: '顾问评分',           points: 3,  cat: '复述会' },
+  { id: 'retell_excel',    label: '非常出色',        desc: '顾问评分（≤20%）',  points: 6,  cat: '复述会' },
+  { id: 'sd_best',         label: '团队最佳',        desc: 'SD每月评奖·一名',    points: 5,  cat: 'SD评奖' },
+  { id: 'sd_second',       label: '团队次佳',        desc: 'SD每月评奖·两名',    points: 2,  cat: 'SD评奖' },
+];
+
+const TEAM_COLORS = ['#0070F2','#049F9A','#36A41D','#E76500','#DF1278','#7858FF','#FA4F96'];
+const AVATAR_BG = ['#0070F2','#049F9A','#36A41D','#E76500','#DF1278','#7858FF','#C35500','#002A86'];
+
+// Default data
+const DEFAULT_TEAMS = [
+  { id: 't1', name: 'N区团队', region: 'N' },
+  { id: 't2', name: 'E区团队', region: 'E' },
+  { id: 't3', name: 'S区团队', region: 'S' },
+];
+const DEFAULT_MEMBERS = [
+  { id: 'm1', name: 'Sean Wang',   teamId: 't1' },
+  { id: 'm2', name: 'Peter Zhu',   teamId: 't1' },
+  { id: 'm3', name: 'Alex Yin',    teamId: 't2' },
+  { id: 'm4', name: 'Dongping Zhou', teamId: 't2' },
+  { id: 'm5', name: 'Boyan Huang', teamId: 't3' },
+  { id: 'm6', name: 'Kun Zhang',   teamId: 't3' },
+];
+
+// ==================== STATE ====================
+let state = {
+  teams: [],
+  members: [],
+  records: [],  // { id, memberId, yearMonth, typeId, points, week, note, createdAt }
+  pointTypes: [],
+};
+let currentMonth = '';  // 'YYYY-MM'
+let selectedPointType = null;
+let selectedTeamTab = null;
+let rankFilter = 'single';  // 'single' | '3m' | '6m' | 'all'
+
+function loadState() {
+  const saved = localStorage.getItem('ae_scorecard_v2');
+  if (saved) {
+    try {
+      state = JSON.parse(saved);
+      if (!state.pointTypes || !state.pointTypes.length) state.pointTypes = DEFAULT_POINT_TYPES;
+    } catch(e) {}
+  } else {
+    state.teams = DEFAULT_TEAMS;
+    state.members = DEFAULT_MEMBERS;
+    state.records = [];
+    state.pointTypes = DEFAULT_POINT_TYPES;
+  }
+}
+
+function saveState() {
+  localStorage.setItem('ae_scorecard_v2', JSON.stringify(state));
+}
+
+// ==================== NAVIGATION ====================
+function showPage(name) {
+  document.querySelectorAll('.page').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.nav-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('page-' + name).classList.add('active');
+  const idx = ['rankings','entry','members','rules'].indexOf(name);
+  document.querySelectorAll('.nav-btn')[idx].classList.add('active');
+  if (name === 'rankings') renderRankings();
+  if (name === 'entry') renderEntry();
+  if (name === 'members') renderMembers();
+  if (name === 'rules') renderRules();
+}
+
+// ==================== MONTH ====================
+function initMonth() {
+  const now = new Date();
+  currentMonth = now.getFullYear() + '-' + String(now.getMonth() + 1).padStart(2, '0');
+  updateMonthLabel();
+}
+
+function updateMonthLabel() {
+  const [y, m] = currentMonth.split('-');
+  const navEl = document.querySelector('.month-nav');
+  // Hide nav arrows in 'all' mode
+  navEl.querySelectorAll('button').forEach(b => b.style.visibility = rankFilter === 'all' ? 'hidden' : '');
+  if (rankFilter === 'all') {
+    document.getElementById('monthLabel').textContent = '全部累计';
+  } else if (rankFilter === 'single') {
+    document.getElementById('monthLabel').textContent = y + '年' + parseInt(m) + '月';
+  } else {
+    const months = getFilteredMonths();
+    const first = months[0].split('-');
+    document.getElementById('monthLabel').textContent = parseInt(first[1]) + '月—' + parseInt(m) + '月';
+  }
+}
+
+function changeMonth(delta) {
+  const [y, m] = currentMonth.split('-').map(Number);
+  const d = new Date(y, m - 1 + delta, 1);
+  currentMonth = d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  updateMonthLabel();
+  const activePage = document.querySelector('.page.active').id.replace('page-', '');
+  if (activePage === 'rankings') renderRankings();
+  if (activePage === 'entry') renderEntry();
+}
+
+// ==================== RANKINGS ====================
+function getFilteredMonths() {
+  if (rankFilter === 'all') {
+    const months = [...new Set(state.records.map(r => r.yearMonth))];
+    return months.sort();
+  }
+  if (rankFilter === 'single') return [currentMonth];
+  const count = rankFilter === '3m' ? 3 : 6;
+  const [y, m] = currentMonth.split('-').map(Number);
+  const result = [];
+  for (let i = count - 1; i >= 0; i--) {
+    const d = new Date(y, m - 1 - i, 1);
+    result.push(d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0'));
+  }
+  return result;
+}
+
+function getFilteredRangeLabel() {
+  const months = getFilteredMonths();
+  if (!months.length) return '';
+  if (rankFilter === 'all') return '全部 ' + months.length + ' 个月';
+  if (rankFilter === 'single') {
+    const [y, m] = currentMonth.split('-');
+    return y + '年' + parseInt(m) + '月';
+  }
+  const first = months[0].split('-');
+  const last = months[months.length - 1].split('-');
+  return first[0] + '年' + parseInt(first[1]) + '月 — ' + parseInt(last[1]) + '月';
+}
+
+function setRankFilter(filter) {
+  rankFilter = filter;
+  ['single','3m','6m','all'].forEach(f => {
+    document.getElementById('fb-' + f).classList.toggle('active', f === filter);
+  });
+  updateMonthLabel();
+  renderRankings();
+}
+
+function getFilteredPoints(memberId) {
+  const months = getFilteredMonths();
+  return state.records
+    .filter(r => r.memberId === memberId && months.includes(r.yearMonth))
+    .reduce((sum, r) => sum + r.points, 0);
+}
+
+function getFilteredRecordCount(memberId) {
+  const months = getFilteredMonths();
+  return state.records.filter(r => r.memberId === memberId && months.includes(r.yearMonth)).length;
+}
+
+function getMonthPoints(memberId, yearMonth) {
+  return state.records
+    .filter(r => r.memberId === memberId && r.yearMonth === yearMonth)
+    .reduce((sum, r) => sum + r.points, 0);
+}
+
+function getMonthRecordCount(memberId, yearMonth) {
+  return state.records.filter(r => r.memberId === memberId && r.yearMonth === yearMonth).length;
+}
+
+function getTeam(teamId) {
+  return state.teams.find(t => t.id === teamId);
+}
+
+function getMember(memberId) {
+  return state.members.find(m => m.id === memberId);
+}
+
+function getTeamColor(index) {
+  return TEAM_COLORS[index % TEAM_COLORS.length];
+}
+
+function renderRankings() {
+  // Update filter range tag
+  const tag = document.getElementById('filterRangeTag');
+  if (rankFilter !== 'single') {
+    tag.textContent = '📅 ' + getFilteredRangeLabel();
+    tag.style.display = '';
+  } else {
+    tag.style.display = 'none';
+  }
+  renderStats();
+  renderCorpRank();
+  renderTeamRanking();
+  renderTeamTabs();
+}
+
+function renderStats() {
+  const totalAE = state.members.length;
+  const totalTeams = state.teams.length;
+  const allPts = state.members.map(m => ({ m, pts: getFilteredPoints(m.id) }));
+  allPts.sort((a, b) => b.pts - a.pts);
+  const topAE = allPts[0];
+  const months = getFilteredMonths();
+  const totalRecords = state.records.filter(r => months.includes(r.yearMonth)).length;
+  const periodLabel = rankFilter === 'single' ? '本月' : rankFilter === 'all' ? '累计' : '区间';
+
+  const html = `
+    <div class="stat-card">
+      <div class="stat-number">${totalAE}</div>
+      <div class="stat-label">参赛 AE 人数</div>
+    </div>
+    <div class="stat-card teal">
+      <div class="stat-number">${totalTeams}</div>
+      <div class="stat-label">参赛团队数</div>
+    </div>
+    <div class="stat-card green">
+      <div class="stat-number">${topAE ? topAE.pts : 0}</div>
+      <div class="stat-label">${periodLabel}最高积分${topAE ? ' · ' + topAE.m.name : ''}</div>
+    </div>
+    <div class="stat-card mango">
+      <div class="stat-number">${totalRecords}</div>
+      <div class="stat-label">${periodLabel}积分记录数</div>
+    </div>
+  `;
+  document.getElementById('statsRow').innerHTML = html;
+}
+
+function renderCorpRank() {
+  const allPts = state.members.map(m => ({
+    m,
+    pts: getFilteredPoints(m.id),
+    team: getTeam(m.teamId)
+  }));
+  allPts.sort((a, b) => b.pts - a.pts);
+
+  document.getElementById('corpRankSubtitle').textContent = getFilteredRangeLabel() + ' — ' + allPts.length + ' 人参与';
+
+  const tbody = document.querySelector('#corpRankTable tbody');
+  tbody.innerHTML = allPts.map((item, i) => {
+    const teamIdx = state.teams.findIndex(t => t.id === item.m.teamId);
+    const medal = i === 0 ? `<span class="rank-num top1">${i+1}</span>` :
+                  i === 1 ? `<span class="rank-num top2">${i+1}</span>` :
+                  i === 2 ? `<span class="rank-num top3">${i+1}</span>` :
+                  `<span class="rank-num">${i+1}</span>`;
+    const ptsClass = item.pts < 0 ? 'negative' : '';
+    const teamColor = getTeamColor(teamIdx);
+    return `<tr>
+      <td>${medal}</td>
+      <td><strong>${item.m.name}</strong></td>
+      <td><span class="team-chip" style="background:${teamColor}22;color:${teamColor}">${item.team ? item.team.name : '—'}</span></td>
+      <td style="text-align:right"><span class="points-badge ${ptsClass}">${item.pts > 0 ? '+' : ''}${item.pts}</span></td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--sap-grey-4);padding:24px">暂无数据</td></tr>';
+}
+
+function renderTeamRanking() {
+  const teamStats = state.teams.map((team, idx) => {
+    const members = state.members.filter(m => m.teamId === team.id);
+    const totalPts = members.reduce((sum, m) => sum + getFilteredPoints(m.id), 0);
+    const avgPts = members.length > 0 ? (totalPts / members.length).toFixed(1) : 0;
+    return { team, idx, members, totalPts, avgPts: parseFloat(avgPts) };
+  });
+  teamStats.sort((a, b) => b.totalPts - a.totalPts);
+  const maxPts = Math.max(...teamStats.map(t => t.totalPts), 1);
+
+  const html = `
+    <table class="rank-table">
+      <thead><tr><th style="width:48px">名次</th><th>团队</th><th>人数</th><th style="text-align:right">总积分</th><th style="text-align:right">人均积分</th></tr></thead>
+      <tbody>
+        ${teamStats.map((item, i) => {
+          const medal = i === 0 ? `<span class="rank-num top1">${i+1}</span>` :
+                        i === 1 ? `<span class="rank-num top2">${i+1}</span>` :
+                        i === 2 ? `<span class="rank-num top3">${i+1}</span>` :
+                        `<span class="rank-num">${i+1}</span>`;
+          const color = getTeamColor(item.idx);
+          const barWidth = Math.round((item.totalPts / maxPts) * 100);
+          return `<tr>
+            <td>${medal}</td>
+            <td>
+              <strong style="color:${color}">${item.team.name}</strong>
+              <span style="color:var(--sap-grey-4);font-size:11px;margin-left:6px">${item.team.region}区</span>
+              <div class="team-rank-bar"><div class="team-rank-fill" style="width:${barWidth}%;background:${color}"></div></div>
+            </td>
+            <td style="color:var(--sap-grey-6)">${item.members.length} 人</td>
+            <td style="text-align:right"><span class="points-badge">${item.totalPts}</span></td>
+            <td style="text-align:right;color:var(--sap-grey-6)">${item.avgPts}</td>
+          </tr>`;
+        }).join('') || '<tr><td colspan="5" style="text-align:center;color:var(--sap-grey-4);padding:24px">暂无数据</td></tr>'}
+      </tbody>
+    </table>
+  `;
+  document.getElementById('teamRankingCards').innerHTML = html;
+}
+
+function renderTeamTabs() {
+  const tabs = document.getElementById('teamTabs');
+  if (!selectedTeamTab || !state.teams.find(t => t.id === selectedTeamTab)) {
+    selectedTeamTab = state.teams[0]?.id || null;
+  }
+  tabs.innerHTML = state.teams.map(t => {
+    const active = t.id === selectedTeamTab ? 'active' : '';
+    return `<div class="team-tab ${active}" onclick="selectTeamTab('${t.id}')">${t.name}</div>`;
+  }).join('');
+  renderTeamInternalRank();
+}
+
+function selectTeamTab(teamId) {
+  selectedTeamTab = teamId;
+  renderTeamTabs();
+}
+
+function renderTeamInternalRank() {
+  if (!selectedTeamTab) {
+    document.querySelector('#teamRankTable tbody').innerHTML =
+      '<tr><td colspan="4" style="text-align:center;color:var(--sap-grey-4);padding:24px">暂无团队</td></tr>';
+    return;
+  }
+  const members = state.members.filter(m => m.teamId === selectedTeamTab);
+  const periodLabel = rankFilter === 'single' ? '本月录入' : rankFilter === 'all' ? '累计录入' : '区间录入';
+  document.getElementById('teamRankRecordHeader').textContent = periodLabel;
+  const ranked = members.map(m => ({
+    m,
+    pts: getFilteredPoints(m.id),
+    count: getFilteredRecordCount(m.id)
+  })).sort((a, b) => b.pts - a.pts);
+
+  const tbody = document.querySelector('#teamRankTable tbody');
+  tbody.innerHTML = ranked.map((item, i) => {
+    const medal = i === 0 ? `<span class="rank-num top1">${i+1}</span>` :
+                  i === 1 ? `<span class="rank-num top2">${i+1}</span>` :
+                  i === 2 ? `<span class="rank-num top3">${i+1}</span>` :
+                  `<span class="rank-num">${i+1}</span>`;
+    const ptsClass = item.pts < 0 ? 'negative' : '';
+    return `<tr>
+      <td>${medal}</td>
+      <td><strong>${item.m.name}</strong></td>
+      <td style="text-align:right"><span class="points-badge ${ptsClass}">${item.pts > 0 ? '+' : ''}${item.pts}</span></td>
+      <td style="text-align:right;color:var(--sap-grey-6)">${item.count} 条</td>
+    </tr>`;
+  }).join('') || '<tr><td colspan="4" style="text-align:center;color:var(--sap-grey-4);padding:24px">该团队暂无成员</td></tr>';
+}
+
+// ==================== ENTRY ====================
+function renderEntry() {
+  // AE selector — preserve current selection
+  const sel = document.getElementById('entryAE');
+  const prevAE = sel.value;
+  sel.innerHTML = '<option value="">— 选择 AE —</option>' +
+    state.members.map(m => {
+      const team = getTeam(m.teamId);
+      return `<option value="${m.id}">${m.name}${team ? ' (' + team.name + ')' : ''}</option>`;
+    }).join('');
+  if (prevAE) sel.value = prevAE;
+
+  renderPointTypeGrid();
+  renderRecordsList();
+  updateSubmitBtn();
+}
+
+function renderPointTypeGrid() {
+  const cats = [...new Set(state.pointTypes.map(p => p.cat))];
+  let html = '';
+  cats.forEach(cat => {
+    html += `<div style="grid-column:1/-1;font-size:12px;font-weight:700;color:var(--sap-grey-6);text-transform:uppercase;letter-spacing:0.5px;margin-top:6px">${cat}</div>`;
+    state.pointTypes.filter(p => p.cat === cat).forEach(pt => {
+      const isSelected = selectedPointType === pt.id;
+      const selStyle = isSelected ? 'border-color:var(--sap-blue);background:var(--sap-blue-light)' : '';
+      const pClass = pt.points > 0 ? 'pos' : pt.points < 0 ? 'neg' : 'zero';
+      html += `<div class="point-type-btn" style="${selStyle}"
+          onclick="selectPointType('${pt.id}')"
+          ondblclick="quickRecord('${pt.id}')"
+          title="单击选中，双击直接记录">
+        <div>
+          <div class="pt-name">${pt.label}</div>
+          <div class="pt-desc">${pt.desc}</div>
+        </div>
+        <div class="pt-points ${pClass}">${pt.points > 0 ? '+' : ''}${pt.points}</div>
+      </div>`;
+    });
+  });
+  document.getElementById('pointTypeGrid').innerHTML = html;
+}
+
+function selectPointType(typeId) {
+  selectedPointType = typeId;
+  renderPointTypeGrid();
+  updateSubmitBtn();
+}
+
+function quickRecord(typeId) {
+  const memberId = document.getElementById('entryAE').value;
+  if (!memberId) { showToast('请先选择 AE', 'error'); return; }
+  selectedPointType = typeId;
+  submitEntry();
+}
+
+function updateSubmitBtn() {
+  const ae = document.getElementById('entryAE').value;
+  document.getElementById('submitBtn').disabled = !(ae && selectedPointType !== null);
+}
+
+function submitEntry() {
+  const memberId = document.getElementById('entryAE').value;
+  const week = document.getElementById('entryWeek').value;
+  const note = document.getElementById('entryNote').value.trim();
+  if (!memberId || !selectedPointType) return;
+
+  const ptType = state.pointTypes.find(p => p.id === selectedPointType);
+  const record = {
+    id: 'r_' + Date.now(),
+    memberId,
+    yearMonth: currentMonth,
+    typeId: selectedPointType,
+    points: ptType.points,
+    week: week || null,
+    note,
+    createdAt: new Date().toISOString()
+  };
+  state.records.push(record);
+  saveState();
+
+  const member = getMember(memberId);
+  showToast(`已记录：${member.name} ${ptType.points > 0 ? '+' : ''}${ptType.points} 分（${ptType.label}）`, 'success');
+  document.getElementById('entryNote').value = '';
+  selectedPointType = null;
+  renderEntry();
+}
+
+function renderRecordsList() {
+  const records = state.records
+    .filter(r => r.yearMonth === currentMonth)
+    .sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+  document.getElementById('recordsCountLabel').textContent = records.length + ' 条记录';
+
+  const html = records.map(r => {
+    const member = getMember(r.memberId);
+    const pt = state.pointTypes.find(p => p.id === r.typeId);
+    const ptsColor = r.points < 0 ? 'var(--sap-red)' : r.points > 0 ? 'var(--sap-green)' : 'var(--sap-grey-4)';
+    const date = new Date(r.createdAt);
+    const dateStr = (date.getMonth()+1) + '/' + date.getDate() + ' ' + date.getHours() + ':' + String(date.getMinutes()).padStart(2,'0');
+    const catColors = { '早鸟会': '#0070F2', '复述会': '#049F9A', 'SD评奖': '#E76500' };
+    const catColor = pt ? (catColors[pt.cat] || '#5B738B') : '#5B738B';
+    return `<div class="record-item">
+      <span class="record-points" style="color:${ptsColor}">${r.points > 0 ? '+' : ''}${r.points}</span>
+      <span class="record-name">${member ? member.name : '—'}</span>
+      <span class="cat-chip" style="background:${catColor}18;color:${catColor};border:1px solid ${catColor}40">${pt ? pt.cat : '—'}</span>
+      <span class="record-type">${pt ? pt.label : r.typeId}${r.week ? ' · 第'+r.week+'周' : ''}${r.note ? ' · '+r.note : ''}</span>
+      <span class="record-date">${dateStr}</span>
+      <button class="record-del" onclick="deleteRecord('${r.id}')" title="删除">✕</button>
+    </div>`;
+  }).join('') || '<div style="text-align:center;color:var(--sap-grey-4);padding:32px;font-size:13px">本月暂无积分记录</div>';
+
+  document.getElementById('recordsList').innerHTML = html;
+}
+
+function deleteRecord(id) {
+  state.records = state.records.filter(r => r.id !== id);
+  saveState();
+  renderEntry();
+  showToast('记录已删除');
+}
+
+// ==================== RULES ====================
+function renderRules() {
+  const cats = [...new Set(state.pointTypes.map(p => p.cat))];
+  let html = '<table class="rules-table"><thead><tr><th>类别</th><th>名称</th><th>说明</th><th style="text-align:right">积分</th><th style="width:90px">操作</th></tr></thead><tbody>';
+  cats.forEach(cat => {
+    html += `<tr class="cat-row"><td colspan="5">${cat}</td></tr>`;
+    state.pointTypes.filter(p => p.cat === cat).forEach(pt => {
+      const pColor = pt.points > 0 ? 'var(--sap-green)' : pt.points < 0 ? 'var(--sap-red)' : 'var(--sap-grey-4)';
+      html += `<tr>
+        <td style="color:var(--sap-grey-6)">${cat}</td>
+        <td><strong>${pt.label}</strong></td>
+        <td style="color:var(--sap-grey-6)">${pt.desc}</td>
+        <td style="text-align:right"><span style="color:${pColor};font-weight:700">${pt.points > 0 ? '+' : ''}${pt.points} 分</span></td>
+        <td>
+          <div style="display:flex;gap:4px">
+            <button class="btn btn-ghost btn-sm" onclick="openEditRule('${pt.id}')">编辑</button>
+            <button class="btn btn-danger btn-sm" onclick="deleteRule('${pt.id}')">删除</button>
+          </div>
+        </td>
+      </tr>`;
+    });
+  });
+  html += '</tbody></table>';
+  document.getElementById('rulesContent').innerHTML = html;
+}
+
+let editRuleId = null;
+
+function openAddRule() {
+  editRuleId = null;
+  document.getElementById('ruleModalTitle').textContent = '新增积分规则';
+  document.getElementById('ruleInputCat').value = '';
+  document.getElementById('ruleInputLabel').value = '';
+  document.getElementById('ruleInputDesc').value = '';
+  document.getElementById('ruleInputPoints').value = '';
+  document.getElementById('ruleModalSaveBtn').onclick = saveRule;
+  openModal('ruleModal');
+}
+
+function openEditRule(id) {
+  const pt = state.pointTypes.find(p => p.id === id);
+  if (!pt) return;
+  editRuleId = id;
+  document.getElementById('ruleModalTitle').textContent = '编辑积分规则';
+  document.getElementById('ruleInputCat').value = pt.cat;
+  document.getElementById('ruleInputLabel').value = pt.label;
+  document.getElementById('ruleInputDesc').value = pt.desc;
+  document.getElementById('ruleInputPoints').value = pt.points;
+  document.getElementById('ruleModalSaveBtn').onclick = saveRule;
+  openModal('ruleModal');
+}
+
+function saveRule() {
+  const cat    = document.getElementById('ruleInputCat').value.trim();
+  const label  = document.getElementById('ruleInputLabel').value.trim();
+  const desc   = document.getElementById('ruleInputDesc').value.trim();
+  const points = parseInt(document.getElementById('ruleInputPoints').value);
+  if (!cat || !label) { showToast('类别和名称不能为空', 'error'); return; }
+  if (isNaN(points))  { showToast('积分值必须是整数', 'error'); return; }
+
+  if (editRuleId) {
+    const pt = state.pointTypes.find(p => p.id === editRuleId);
+    if (pt) { pt.cat = cat; pt.label = label; pt.desc = desc; pt.points = points; }
+  } else {
+    state.pointTypes.push({ id: 'rule_' + Date.now(), label, desc, points, cat });
+  }
+  saveState();
+  closeModal('ruleModal');
+  renderRules();
+  showToast(editRuleId ? '规则已更新，积分录入已同步' : '规则已添加，积分录入已同步', 'success');
+}
+
+function deleteRule(id) {
+  const pt = state.pointTypes.find(p => p.id === id);
+  if (!pt) return;
+  const usedCount = state.records.filter(r => r.typeId === id).length;
+  const warn = usedCount > 0 ? `\n注意：已有 ${usedCount} 条历史记录使用此规则，删除后显示为"已删除规则"。` : '';
+  if (!confirm(`确定删除规则「${pt.label}」？${warn}`)) return;
+  state.pointTypes = state.pointTypes.filter(p => p.id !== id);
+  saveState();
+  renderRules();
+  showToast('规则已删除');
+}
+
+// ==================== MEMBERS ====================
+function renderMembers() {
+  const grid = document.getElementById('membersGrid');
+  grid.innerHTML = state.members.map((m, i) => {
+    const team = getTeam(m.teamId);
+    const initials = m.name.split(' ').map(w => w[0]).join('').toUpperCase().slice(0, 2);
+    const bgColor = AVATAR_BG[i % AVATAR_BG.length];
+    return `<div class="member-card">
+      <div class="member-avatar" style="background:${bgColor}">${initials}</div>
+      <div class="member-info">
+        <div class="member-name">${m.name}</div>
+        <div class="member-team">${team ? team.name : '未分配'}</div>
+      </div>
+      <div class="member-actions">
+        <button class="btn btn-ghost btn-sm" onclick="openEditMember('${m.id}')">编辑</button>
+        <button class="btn btn-danger btn-sm" onclick="deleteMember('${m.id}')">删除</button>
+      </div>
+    </div>`;
+  }).join('') || '<div style="color:var(--sap-grey-4);font-size:13px;padding:16px">暂无成员，请添加</div>';
+
+  const teamsGrid = document.getElementById('teamsGrid');
+  teamsGrid.innerHTML = state.teams.map((t, idx) => {
+    const count = state.members.filter(m => m.teamId === t.id).length;
+    const color = getTeamColor(idx);
+    return `<div style="background:#fff;border-radius:8px;box-shadow:var(--shadow);padding:16px;border-left:4px solid ${color};display:flex;align-items:center;justify-content:space-between">
+      <div>
+        <div style="font-weight:700;color:${color}">${t.name}</div>
+        <div style="font-size:12px;color:var(--sap-grey-6);margin-top:4px">${t.region}区 · ${count} 名成员</div>
+      </div>
+      <button class="btn btn-danger btn-sm" onclick="deleteTeam('${t.id}')">删除</button>
+    </div>`;
+  }).join('') || '<div style="color:var(--sap-grey-4);font-size:13px;padding:16px">暂无团队</div>';
+}
+
+function openAddMember() {
+  const sel = document.getElementById('newMemberTeam');
+  sel.innerHTML = state.teams.map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+  document.getElementById('newMemberName').value = '';
+  openModal('addMemberModal');
+}
+
+function addMember() {
+  const name = document.getElementById('newMemberName').value.trim();
+  const teamId = document.getElementById('newMemberTeam').value;
+  if (!name) { showToast('请输入姓名', 'error'); return; }
+  const id = 'm_' + Date.now();
+  state.members.push({ id, name, teamId });
+  saveState();
+  closeModal('addMemberModal');
+  renderMembers();
+  showToast('成员 ' + name + ' 已添加', 'success');
+}
+
+let editMemberId = null;
+function openEditMember(id) {
+  editMemberId = id;
+  const m = getMember(id);
+  if (!m) return;
+  document.getElementById('newMemberName').value = m.name;
+  const sel = document.getElementById('newMemberTeam');
+  sel.innerHTML = state.teams.map(t => `<option value="${t.id}" ${t.id === m.teamId ? 'selected' : ''}>${t.name}</option>`).join('');
+  // Reuse modal with updated button
+  const modal = document.querySelector('#addMemberModal .modal-title');
+  modal.textContent = '编辑成员';
+  const btn = document.querySelector('#addMemberModal .btn-primary');
+  btn.textContent = '保存';
+  btn.onclick = saveMemberEdit;
+  openModal('addMemberModal');
+}
+
+function saveMemberEdit() {
+  const name = document.getElementById('newMemberName').value.trim();
+  const teamId = document.getElementById('newMemberTeam').value;
+  if (!name) { showToast('请输入姓名', 'error'); return; }
+  const m = getMember(editMemberId);
+  if (m) { m.name = name; m.teamId = teamId; }
+  saveState();
+  closeModal('addMemberModal');
+  // Reset modal
+  document.querySelector('#addMemberModal .modal-title').textContent = '添加成员';
+  const btn = document.querySelector('#addMemberModal .btn-primary');
+  btn.textContent = '添加';
+  btn.onclick = addMember;
+  renderMembers();
+  showToast('成员信息已更新', 'success');
+}
+
+function deleteMember(id) {
+  const m = getMember(id);
+  if (!m) return;
+  if (!confirm('确定删除成员 ' + m.name + '？\n该成员的积分记录也会一并删除。')) return;
+  state.members = state.members.filter(x => x.id !== id);
+  state.records = state.records.filter(r => r.memberId !== id);
+  saveState();
+  renderMembers();
+  showToast('成员已删除');
+}
+
+function openAddTeam() {
+  document.getElementById('newTeamName').value = '';
+  document.getElementById('newTeamRegion').value = '';
+  openModal('addTeamModal');
+}
+
+function addTeam() {
+  const name = document.getElementById('newTeamName').value.trim();
+  const region = document.getElementById('newTeamRegion').value.trim();
+  if (!name) { showToast('请输入团队名称', 'error'); return; }
+  const id = 't_' + Date.now();
+  state.teams.push({ id, name, region: region || '—' });
+  saveState();
+  closeModal('addTeamModal');
+  renderMembers();
+  showToast('团队 ' + name + ' 已添加', 'success');
+}
+
+function deleteTeam(id) {
+  const t = state.teams.find(x => x.id === id);
+  if (!t) return;
+  const memberCount = state.members.filter(m => m.teamId === id).length;
+  if (!confirm(`确定删除团队「${t.name}」？\n该团队有 ${memberCount} 名成员，请先将成员移至其他团队或删除。`)) return;
+  state.teams = state.teams.filter(x => x.id !== id);
+  saveState();
+  renderMembers();
+  showToast('团队已删除');
+}
+
+// ==================== MODAL ====================
+function openModal(id) {
+  document.getElementById(id).classList.add('show');
+}
+function closeModal(id) {
+  document.getElementById(id).classList.remove('show');
+}
+document.querySelectorAll('.modal-overlay').forEach(el => {
+  el.addEventListener('click', e => { if (e.target === el) closeModal(el.id); });
+});
+
+// ==================== TOAST ====================
+let toastTimer;
+function showToast(msg, type = '') {
+  const t = document.getElementById('toast');
+  t.textContent = msg;
+  t.className = 'toast show' + (type ? ' ' + type : '');
+  clearTimeout(toastTimer);
+  toastTimer = setTimeout(() => t.classList.remove('show'), 2800);
+}
+
+// ==================== INIT ====================
+document.getElementById('entryAE').addEventListener('change', updateSubmitBtn);
+
+loadState();
+initMonth();
+renderRankings();
+renderEntry();
+</script>
+</body>
+</html>
